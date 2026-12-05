@@ -142,10 +142,7 @@ export default function SettingsScreen({ navigation }: Props) {
                 });
 
                 // Calculate total records
-                const recordCounts = backupData.metadata.record_counts;
-                const totalRecords = recordCounts.users + recordCounts.employees + 
-                  recordCounts.products + recordCounts.jobs + recordCounts.invoices + 
-                  recordCounts.payments + recordCounts.companyCredentials + recordCounts.counters;
+                const totalRecords = backupData.metadata.total_records;
 
                 Alert.alert(
                   'Success',
@@ -261,22 +258,12 @@ export default function SettingsScreen({ navigation }: Props) {
               </View>
 
               <View style={styles.backupDetails}>
-                <View style={styles.backupDetailRow}>
-                  <Ionicons name="people-outline" size={16} color={colors.textSecondary} />
-                  <Text style={styles.backupDetailText}>Employees: {backupInfo.collections.employees}</Text>
-                </View>
-                <View style={styles.backupDetailRow}>
-                  <Ionicons name="cube-outline" size={16} color={colors.textSecondary} />
-                  <Text style={styles.backupDetailText}>Products: {backupInfo.collections.products}</Text>
-                </View>
-                <View style={styles.backupDetailRow}>
-                  <Ionicons name="briefcase-outline" size={16} color={colors.textSecondary} />
-                  <Text style={styles.backupDetailText}>Jobs: {backupInfo.collections.jobs}</Text>
-                </View>
-                <View style={styles.backupDetailRow}>
-                  <Ionicons name="document-outline" size={16} color={colors.textSecondary} />
-                  <Text style={styles.backupDetailText}>Invoices: {backupInfo.collections.invoices}</Text>
-                </View>
+                {Object.entries(backupInfo.collections).map(([name, count]) => (
+                  <View key={name} style={styles.backupDetailRow}>
+                    <Ionicons name="document-outline" size={16} color={colors.textSecondary} />
+                    <Text style={styles.backupDetailText}>{name}: {count}</Text>
+                  </View>
+                ))}
               </View>
             </>
           )}
@@ -302,7 +289,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Version</Text>
-            <Text style={styles.infoValue}>1.0.0</Text>
+            <Text style={styles.infoValue}>2.0.0</Text>
           </View>
 
           <View style={styles.infoRow}>
@@ -324,7 +311,7 @@ export default function SettingsScreen({ navigation }: Props) {
           </View>
 
           <Text style={styles.aboutText}>
-            PicBox Inventory Management System - A comprehensive solution for managing sound systems rental business operations, including inventory, employees, jobs, and payments.
+            PicBox Invoices - quotations, estimates and invoices for the sound rental business.
           </Text>
         </Card>
 

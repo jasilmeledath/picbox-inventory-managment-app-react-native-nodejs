@@ -3,16 +3,7 @@ import { getApiClient } from './client';
 export interface BackupInfo {
   total_collections: number;
   total_records: number;
-  collections: {
-    users: number;
-    employees: number;
-    products: number;
-    jobs: number;
-    invoices: number;
-    payments: number;
-    companyCredentials: number;
-    counters: number;
-  };
+  collections: Record<string, number>;
   last_checked: string;
 }
 
@@ -22,16 +13,8 @@ export interface BackupData {
     backup_version: string;
     database_name: string;
     total_collections: number;
-    record_counts: {
-      users: number;
-      employees: number;
-      products: number;
-      jobs: number;
-      invoices: number;
-      payments: number;
-      companyCredentials: number;
-      counters: number;
-    };
+    total_records: number;
+    record_counts: Record<string, number>;
   };
   data: any;
 }

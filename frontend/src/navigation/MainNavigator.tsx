@@ -5,12 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { MainTabParamList } from './types';
 import { colors } from '../theme';
 
-// Import screens (we'll create these next)
-import DashboardScreen from '../screens/dashboard/DashboardScreen';
-import ProductsScreen from '../screens/products/ProductsScreen';
-import EmployeesScreen from '../screens/employees/EmployeesScreen';
-import JobsScreen from '../screens/jobs/JobsScreen';
-import InvoicesScreen from '../screens/invoices/InvoicesScreen';
+import InvoiceNavigator from './InvoiceNavigator';
 import SettingsNavigator from './SettingsNavigator';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -22,15 +17,7 @@ export default function MainNavigator() {
         tabBarIcon: ({ focused, color, size }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'home';
 
-          if (route.name === 'Dashboard') {
-            iconName = focused ? 'stats-chart' : 'stats-chart-outline';
-          } else if (route.name === 'Products') {
-            iconName = focused ? 'cube' : 'cube-outline';
-          } else if (route.name === 'Employees') {
-            iconName = focused ? 'people' : 'people-outline';
-          } else if (route.name === 'Jobs') {
-            iconName = focused ? 'briefcase' : 'briefcase-outline';
-          } else if (route.name === 'Invoices') {
+          if (route.name === 'Invoices') {
             iconName = focused ? 'document-text' : 'document-text-outline';
           } else if (route.name === 'Settings') {
             iconName = focused ? 'settings' : 'settings-outline';
@@ -73,30 +60,10 @@ export default function MainNavigator() {
         },
       })}
     >
-      <Tab.Screen 
-        name="Dashboard" 
-        component={DashboardScreen}
-        options={{ title: 'Dashboard' }}
-      />
-      <Tab.Screen 
-        name="Products" 
-        component={ProductsScreen}
-        options={{ title: 'Products' }}
-      />
-      <Tab.Screen 
-        name="Employees" 
-        component={EmployeesScreen}
-        options={{ title: 'Employees' }}
-      />
-      <Tab.Screen 
-        name="Jobs" 
-        component={JobsScreen}
-        options={{ title: 'Jobs' }}
-      />
-      <Tab.Screen 
-        name="Invoices" 
-        component={InvoicesScreen}
-        options={{ title: 'Invoices' }}
+      <Tab.Screen
+        name="Invoices"
+        component={InvoiceNavigator}
+        options={{ title: 'Documents', headerShown: false }}
       />
       <Tab.Screen 
         name="Settings" 

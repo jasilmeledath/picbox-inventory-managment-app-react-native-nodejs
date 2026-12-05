@@ -98,7 +98,7 @@ export default function LoginScreen() {
     } catch (error: any) {
       Alert.alert(
         'Demo Login Failed',
-        error.message || 'Unable to open the demo dashboard',
+        error.message || 'Unable to open the demo',
         [{ text: 'OK' }]
       );
     }
@@ -166,7 +166,7 @@ export default function LoginScreen() {
             style={styles.logoImage}
             resizeMode="contain"
           />
-          <Text style={styles.subtitle}>Inventory Management System</Text>
+          <Text style={styles.subtitle}>Quotations & Invoices</Text>
           <Text style={styles.apiUrlDisplay}>📡 {currentApiUrl}</Text>
         </View>
 

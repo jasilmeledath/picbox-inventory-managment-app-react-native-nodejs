@@ -1,41 +1,32 @@
-# PICBOX — Inventory & Invoicing Management System
+# PICBOX — Quotations & Invoicing
 
-A full-stack inventory, staff wage tracking, and invoicing system built for a local event management company that rents out sound and lighting equipment.
-
-**Status:** In production use — actively used by company staff to manage day-to-day inventory, jobs, and invoicing.
+A mobile app for a local sound and lighting rental business to make quotations, estimates and invoices, and share them as PDFs.
 
 **Tech Stack:** React Native (Expo) · Node.js · Express.js · MongoDB · JWT Auth · Cloudinary
 
 ---
 
-## Overview
+## What it does
 
-Picbox replaces manual, spreadsheet-based tracking for a sound/light rental business with a mobile-first system covering:
+- **Quotation → Estimate → Invoice.** Start with whichever you need. A quotation converts to an estimate or an invoice, and each conversion gets its own number (`QT-0001`, `EST-0001`, `INV-0001`) and remembers the old one as a reference.
+- **Typed by hand.** Each item has a description, plus qty, rate and amount, all optional. The app never calculates line amounts or the total; the owner types the total himself. Only *balance = total − paid* is worked out.
+- **Payments.** Record what has been paid on an invoice; the list shows what is still due.
+- **Professional PDF**, made on the phone with `expo-print`: brand letterhead (Picbox or Echo), only the columns that were filled in, amount in words, bank details, and a UPI QR code for the balance on invoices. Share it to WhatsApp or email, or print it.
+- **Two brands**, each with its own letterhead details, set up in Settings → Company Details.
+- **Backup**: admins can download every collection as JSON (secrets excluded).
 
-- **Inventory management** — track equipment (speakers, LED walls, DJ gear) with purchase records
-- **Job & event tracking** — assign equipment and staff to rental jobs, track expenses per job
-- **Staff wage tracking** — automatic wage accrual per job, payment recording, and balance history
-- **Invoicing** — generate and export invoices as PDFs, with multi-brand support
-- **Dashboard** — real-time revenue, expenses, and profit summaries
-- **Secure credential storage** — encrypted (AES-256) storage for sensitive account/banking details
+The earlier inventory, jobs, employee-wage and dashboard modules were removed at the owner's request (Dec 2026). Their data is still in MongoDB and still included in backups.
 
 ## Architecture
 
-- **Backend:** Node.js + Express REST API with 40+ endpoints, JWT authentication, and MongoDB (Mongoose ODM). Wage calculations use MongoDB transactions to keep job creation, payments, and deletions consistent.
-- **Frontend:** React Native (Expo) mobile app with TypeScript, Zustand for state management, and a tablet-optimized UI for on-site use.
-- **Deployment:** Backend hosted on Render; file uploads (product images, invoice PDFs) handled via Cloudinary.
+- **Backend** (`backend/`): Express REST API on Render. Routes: `auth`, `invoices` (CRUD + `POST /:id/convert`), `company-credentials`, `backup`. No PDF generation on the server.
+- **Frontend** (`frontend/`): Expo app. Two tabs: Documents and Settings.
 
-## Key Technical Details
+Final invoice numbers continue after the highest number issued by the old system, so no number a customer has already seen is reused.
 
-- Atomic wage tracking — job creation increments pending staff wages, payment recording decrements them, and job deletion reverses the change, all within MongoDB transactions to prevent inconsistent state
-- JWT-based auth with role-based access
-- Encrypted storage for banking/account credentials (AES-256-CBC)
-- PDF invoice generation with Cloudinary-backed storage
+## Development
 
-## Usage
-
-Currently deployed and used by staff of the client company to manage rental inventory, staff payments, and client invoicing on a daily basis.
-
----
-
-*Built and maintained as a freelance engagement for a local event management business.*
+```bash
+cd backend && npm install && npm test   # API tests (in-memory MongoDB)
+cd frontend && npm install && npx expo start
+```
