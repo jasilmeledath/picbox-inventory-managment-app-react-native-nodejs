@@ -1,9 +1,13 @@
 const mongoose = require('mongoose');
 const logger = require('../config/logger');
 
+// Secrets never leave the server, even in a backup
+const EXCLUDED_COLLECTIONS = ['credentials']; // encrypted personal credentials (module removed)
+const SECRET_FIELDS = { users: { passwordHash: 0, refreshToken: 0 } };
+
 /**
  * Every collection in the database, read straight from MongoDB.
- * Not tied to the app's models, so data from removed modules
+ * (except secrets, see above). Not tied to the app's models, so data from removed modules
  * (employees, jobs, products, payments) is still backed up.
  */
 async function listCollections() {
@@ -11,7 +15,7 @@ async function listCollections() {
   const collections = await db.listCollections({}, { nameOnly: true }).toArray();
   return collections
     .map((c) => c.name)
-    .filter((name) => !name.startsWith('system.'))
+    .filter((name) => !name.startsWith('system.') && !EXCLUDED_COLLECTIONS.includes(name))
     .sort();
 }
 
@@ -28,7 +32,9 @@ async function downloadBackup(req, res) {
     const record_counts = {};
 
     for (const name of names) {
-      data[name] = await db.collection(name).find({}).toArray();
+      data[name] = await db.collection(name)
+        .find({}, { projection: SECRET_FIELDS[name] || {} })
+        .toArray();
       record_counts[name] = data[name].length;
     }
 
