@@ -5,12 +5,12 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   TextInput,
   Modal,
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { Alert } from '../../utils/dialog';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { File, Paths } from 'expo-file-system';
@@ -129,6 +129,17 @@ export default function SettingsScreen({ navigation }: Props) {
               const filename = `picbox_backup_${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
               const jsonString = JSON.stringify(backupData, null, 2);
               
+              if (Platform.OS === 'web') {
+                // Browser: plain file download
+                const url = URL.createObjectURL(new Blob([jsonString], { type: 'application/json' }));
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+                return;
+              }
+
               // Use the new expo-file-system API
               const file = new File(Paths.cache, filename);
               file.write(jsonString, { encoding: 'utf8' });
@@ -423,6 +434,9 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.md,
     paddingBottom: spacing.xxl,
+    maxWidth: 900,
+    width: '100%',
+    alignSelf: 'center',
   },
   section: {
     marginBottom: spacing.md,

@@ -149,7 +149,7 @@ export default function InvoiceListScreen({ navigation }: InvoiceStackScreenProp
             <View style={styles.empty}>
               <Ionicons name={error ? 'cloud-offline-outline' : 'document-text-outline'} size={56} color={colors.textLight} />
               <Text style={styles.emptyTitle}>{error ? 'Could not load' : 'Nothing here yet'}</Text>
-              <Text style={styles.emptyText}>{error || 'Tap + to create a quotation, estimate or invoice.'}</Text>
+              <Text style={styles.emptyText}>{error || 'Tap New to create a quotation, estimate or invoice.'}</Text>
             </View>
           }
         />
@@ -165,7 +165,7 @@ export default function InvoiceListScreen({ navigation }: InvoiceStackScreenProp
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  toolbar: { padding: spacing.md, paddingBottom: spacing.sm, backgroundColor: colors.background },
+  toolbar: { padding: spacing.md, paddingBottom: spacing.sm, backgroundColor: colors.background, maxWidth: 900, width: '100%', alignSelf: 'center' },
   searchBox: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     backgroundColor: colors.surface, borderRadius: 10, borderWidth: 1, borderColor: colors.border,
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   filterActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   filterText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
   filterTextActive: { color: '#fff' },
-  list: { padding: spacing.md, paddingTop: spacing.xs, paddingBottom: 100 },
+  list: { padding: spacing.md, paddingTop: spacing.xs, paddingBottom: 100, maxWidth: 900, width: '100%', alignSelf: 'center' },
   card: {
     backgroundColor: colors.background, borderRadius: 12, padding: spacing.md, marginBottom: spacing.sm,
     borderWidth: 1, borderColor: colors.border, ...shadows.small,

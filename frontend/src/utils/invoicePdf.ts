@@ -1,6 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 import { Asset } from 'expo-asset';
 import qrcode from 'qrcode-generator';
 import { Invoice, InvoiceItem, DOC_LABEL, displayNumber } from '../api/invoice.service';
@@ -56,6 +57,16 @@ async function logoSource(brand: Invoice['brand_type'], company: CompanyCredenti
   if (company?.logo?.url) return company.logo.url;
   try {
     const asset = Asset.fromModule(BUNDLED_LOGOS[brand]);
+    if (Platform.OS === 'web') {
+      // Inline it so the print frame needs no extra request
+      const blob = await (await fetch(asset.uri)).blob();
+      return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
     await asset.downloadAsync();
     if (!asset.localUri) return null;
     const base64 = await FileSystem.readAsStringAsync(asset.localUri, {
@@ -287,9 +298,39 @@ const fileName = (inv: Invoice) => {
   return `${DOC_LABEL[docType]}_${safe(displayNumber(inv))}_${safe(inv.customer_name)}.pdf`;
 };
 
+/**
+ * Browser: print the document from a hidden frame. The browser's print
+ * dialog offers "Save as PDF". The frame avoids popup blockers.
+ */
+function printHtmlInBrowser(html: string, title: string) {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  document.body.appendChild(frame);
+  const doc = frame.contentWindow!.document;
+  doc.open();
+  // The <title> becomes the suggested file name when saving as PDF
+  doc.write(html.replace('<head>', `<head><title>${escape(title)}</title>`));
+  doc.close();
+  const print = () => {
+    frame.contentWindow!.focus();
+    frame.contentWindow!.print();
+    setTimeout(() => frame.remove(), 60000);
+  };
+  // Wait for the logo image before printing
+  const images = Array.from(doc.images);
+  Promise.all(images.map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))))
+    .then(() => setTimeout(print, 100));
+}
+
 /** Create the PDF and open the share sheet (WhatsApp, email, Drive...). */
 export async function shareInvoicePdf(inv: Invoice, company: CompanyCredential | null) {
   const html = await buildInvoiceHtml(inv, company);
+  if (Platform.OS === 'web') {
+    printHtmlInBrowser(html, fileName(inv).replace(/\.pdf$/, ''));
+    return;
+  }
   const { uri } = await Print.printToFileAsync({ html });
   const target = `${FileSystem.cacheDirectory}${fileName(inv)}`;
   await FileSystem.deleteAsync(target, { idempotent: true });
@@ -308,5 +349,9 @@ export async function shareInvoicePdf(inv: Invoice, company: CompanyCredential |
 /** Open the system print dialog, which doubles as a full-page preview. */
 export async function printInvoice(inv: Invoice, company: CompanyCredential | null) {
   const html = await buildInvoiceHtml(inv, company);
+  if (Platform.OS === 'web') {
+    printHtmlInBrowser(html, fileName(inv).replace(/\.pdf$/, ''));
+    return;
+  }
   await Print.printAsync({ html });
 }

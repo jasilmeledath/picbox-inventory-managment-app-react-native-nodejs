@@ -5,9 +5,9 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   TextInput as RNTextInput,
 } from 'react-native';
+import { Alert } from '../../utils/dialog';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, typography, spacing } from '../../theme';
 import { useCompanyCredentialStore } from '../../store/companyCredentialStore';
@@ -573,6 +573,9 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: spacing.md,
+    maxWidth: 900,
+    width: '100%',
+    alignSelf: 'center',
   },
   emptyCard: {
     alignItems: 'center',

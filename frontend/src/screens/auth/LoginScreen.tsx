@@ -6,12 +6,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
   TouchableOpacity,
   Image,
   Modal,
   TextInput,
 } from 'react-native';
+import { Alert } from '../../utils/dialog';
 import { colors, typography, spacing } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import Button from '../../components/common/Button';
@@ -160,7 +160,7 @@ export default function LoginScreen() {
         <Card style={styles.card}>
           <Text style={styles.formTitle}>Welcome Back</Text>
           <Text style={styles.formSubtitle}>
-            Sign in to manage your inventory
+            Sign in to manage quotations and invoices
           </Text>
 
           <Input
@@ -212,7 +212,7 @@ export default function LoginScreen() {
 
         {/* Footer */}
         <Text style={styles.footer}>
-          Version 0.1.0 • Tablet Optimized
+          Version 2.0.0
         </Text>
       </ScrollView>
 

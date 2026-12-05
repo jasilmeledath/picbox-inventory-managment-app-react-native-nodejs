@@ -1,4 +1,15 @@
-import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+import * as NativeSecureStore from 'expo-secure-store';
+
+// expo-secure-store has no web implementation; the browser keeps the
+// tokens in localStorage instead.
+const SecureStore = Platform.OS === 'web'
+  ? {
+      getItemAsync: async (key: string) => window.localStorage.getItem(key),
+      setItemAsync: async (key: string, value: string) => window.localStorage.setItem(key, value),
+      deleteItemAsync: async (key: string) => window.localStorage.removeItem(key),
+    }
+  : NativeSecureStore;
 
 const TOKEN_KEY = 'picbox_jwt_token';
 const REFRESH_TOKEN_KEY = 'picbox_refresh_token';

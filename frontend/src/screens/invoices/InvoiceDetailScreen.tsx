@@ -1,7 +1,16 @@
 import React, { useCallback, useLayoutEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput,
+  Platform,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Modal,
+  TextInput,
 } from 'react-native';
+import { Alert } from '../../utils/dialog';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../theme';
@@ -211,6 +220,7 @@ export default function InvoiceDetailScreen({ navigation, route }: InvoiceStackS
 
       {/* PDF actions stay at the bottom */}
       <View style={styles.bottomBar}>
+        {Platform.OS !== 'web' && (
         <TouchableOpacity
           style={[styles.barButton, styles.barSecondary]}
           onPress={() => withCompany('print', printInvoice)}
@@ -219,13 +229,16 @@ export default function InvoiceDetailScreen({ navigation, route }: InvoiceStackS
           {busy === 'print' ? <ActivityIndicator color={colors.primary} /> : <Ionicons name="eye-outline" size={20} color={colors.primary} />}
           <Text style={styles.barSecondaryText}>Preview / Print</Text>
         </TouchableOpacity>
+        )}
         <TouchableOpacity
           style={[styles.barButton, styles.barPrimary]}
           onPress={() => withCompany('share', shareInvoicePdf)}
           disabled={!!busy}
         >
-          {busy === 'share' ? <ActivityIndicator color="#fff" /> : <Ionicons name="share-social-outline" size={20} color="#fff" />}
-          <Text style={styles.barPrimaryText}>Share PDF</Text>
+          {busy === 'share'
+            ? <ActivityIndicator color="#fff" />
+            : <Ionicons name={Platform.OS === 'web' ? 'download-outline' : 'share-social-outline'} size={20} color="#fff" />}
+          <Text style={styles.barPrimaryText}>{Platform.OS === 'web' ? 'Print / Save as PDF' : 'Share PDF'}</Text>
         </TouchableOpacity>
       </View>
 

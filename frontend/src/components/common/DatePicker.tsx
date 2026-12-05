@@ -51,6 +51,31 @@ export default function DatePicker({
     return `${year}-${month}-${day}`;
   };
 
+  // The native picker has no web version: use the browser's date input
+  if (Platform.OS === 'web') {
+    return (
+      <View style={styles.container}>
+        {label && <Text style={styles.label}>{label}</Text>}
+        {React.createElement('input', {
+          type: 'date',
+          value: value ? formatDate(value) : '',
+          min: minimumDate ? formatDate(minimumDate) : undefined,
+          max: maximumDate ? formatDate(maximumDate) : undefined,
+          onChange: (e: any) => {
+            const [y, m, d] = String(e.target.value).split('-').map(Number);
+            if (y && m && d) onChange(new Date(y, m - 1, d, 12));
+          },
+          style: {
+            fontSize: 16, padding: '10px 14px', borderRadius: 8, fontFamily: 'inherit',
+            border: `1px solid ${error ? colors.error : colors.border}`,
+            backgroundColor: colors.surface, color: colors.text,
+          },
+        })}
+        {error && <Text style={styles.errorText}>{error}</Text>}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       {label && <Text style={styles.label}>{label}</Text>}

@@ -19,10 +19,17 @@ connectDB();
 
 // Middleware
 app.use(helmet());
+// Browsers may call the API only from the web app. The mobile app sends no
+// Origin header, so CORS doesn't affect it. Extra origins: CORS_ORIGINS
+// (comma-separated) in the environment.
+const allowedOrigins = [
+  'https://picbox-invoices.vercel.app',
+  ...(process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean)
+];
 app.use(cors({
-  origin: process.env.NODE_ENV === 'production' 
-    ? ['https://your-frontend-domain.com'] 
-    : true, // Allow all origins in development for mobile testing
+  origin: process.env.NODE_ENV === 'production'
+    ? (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin))
+    : true, // Allow all origins in development
   credentials: true
 }));
 app.use(compression());
