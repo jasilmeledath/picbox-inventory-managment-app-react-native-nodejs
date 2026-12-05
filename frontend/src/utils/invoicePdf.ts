@@ -14,15 +14,17 @@ import { formatMoney, amountInWords } from './money';
  * Columns he never filled in (e.g. Rate) are left out of the table.
  */
 
+// Trimmed, PDF-sized copies of the originals in assets/logos
 const BUNDLED_LOGOS = {
-  Picbox: require('../../assets/logos/picbox-logo.png'),
-  Echo: require('../../assets/logos/echo-logo.png'),
+  Picbox: require('../../assets/pdf/picbox-logo.png'),
+  Echo: require('../../assets/pdf/echo-logo.png'),
 };
+const SIGNATURE = require('../../assets/pdf/signature.png');
 
 // Ink = headings and table header; accent = thin rules. Matched to each logo.
 const BRAND_THEME = {
-  Picbox: { ink: '#2A1B5C', accent: '#6426EB', logoHeight: 64 },
-  Echo: { ink: '#1F2933', accent: '#F5C90A', logoHeight: 88 }, // square logo
+  Picbox: { ink: '#2A1B5C', accent: '#6426EB', logoHeight: 58 }, // wide logo
+  Echo: { ink: '#1F2933', accent: '#F5C90A', logoHeight: 96 }, // tall logo
 };
 
 const escape = (value: unknown) =>
@@ -53,10 +55,10 @@ function itemAmount(item: InvoiceItem, legacy: boolean): number | null {
   return null;
 }
 
-async function logoSource(brand: Invoice['brand_type'], company: CompanyCredential | null) {
-  if (company?.logo?.url) return company.logo.url;
+/** A bundled PNG as a data URI, so the print view needs no extra request. */
+async function assetDataUri(module: number): Promise<string | null> {
   try {
-    const asset = Asset.fromModule(BUNDLED_LOGOS[brand]);
+    const asset = Asset.fromModule(module);
     if (Platform.OS === 'web') {
       // Inline it so the print frame needs no extra request
       const blob = await (await fetch(asset.uri)).blob();
@@ -91,7 +93,10 @@ export async function buildInvoiceHtml(inv: Invoice, company: CompanyCredential 
   const legacy = isLegacy(inv);
   const docType = inv.status === 'draft' ? 'estimate' : inv.status;
   const title = DOC_LABEL[docType].toUpperCase();
-  const logo = await logoSource(inv.brand_type, company);
+  const [logo, signature] = await Promise.all([
+    assetDataUri(BUNDLED_LOGOS[inv.brand_type] ?? BUNDLED_LOGOS.Picbox),
+    assetDataUri(SIGNATURE),
+  ]);
   const companyName = company?.display_name || inv.brand_type;
   const theme = BRAND_THEME[inv.brand_type] || BRAND_THEME.Picbox;
 
@@ -191,7 +196,7 @@ export async function buildInvoiceHtml(inv: Invoice, company: CompanyCredential 
   .accent { height: 5px; background: var(--ink); border-bottom: 2px solid var(--accent); margin-bottom: 18px; }
   .header { display: flex; justify-content: space-between; align-items: flex-start; }
   .brand { max-width: 60%; }
-  .brand img { max-height: ${theme.logoHeight}px; max-width: 200px; margin-bottom: 8px; display: block; }
+  .brand img { max-height: ${theme.logoHeight}px; max-width: 240px; margin-bottom: 8px; display: block; }
   .company-name { font-size: 17px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
   .muted { color: #616e7c; }
   .doc { text-align: right; }
@@ -232,7 +237,9 @@ export async function buildInvoiceHtml(inv: Invoice, company: CompanyCredential 
   .closing { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; margin-top: 22px; page-break-inside: avoid; }
   .closing .block { margin-top: 0; flex: 1; }
   .sign { text-align: center; min-width: 200px; margin-left: auto; }
+  .sign img { display: block; height: 60px; margin: 4px auto 0; }
   .sign .line { border-top: 1px solid #9aa5b1; margin-top: 36px; padding-top: 5px; color: #616e7c; font-size: 10px; }
+  .sign img + .line { margin-top: 0; }
   .footer { margin-top: 22px; text-align: center; color: #9aa5b1; font-size: 9px; }
   .footer strong { color: var(--ink); font-size: 11px; display: block; margin-bottom: 2px; }
 </style></head>
@@ -281,6 +288,7 @@ export async function buildInvoiceHtml(inv: Invoice, company: CompanyCredential 
     ${notes}
     <div class="sign">
       <div>For <strong>${escape(companyName)}</strong></div>
+      ${signature ? `<img src="${signature}" alt="Signature"/>` : ''}
       <div class="line">Authorised Signatory</div>
     </div>
   </div>
