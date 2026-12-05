@@ -3,9 +3,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
 const dotenv = require('dotenv');
-const path = require('path');
-const { execSync } = require('child_process');
-const fs = require('fs');
 const connectDB = require('./config/database');
 const logger = require('./config/logger');
 const swaggerUi = require('swagger-ui-express');
@@ -13,34 +10,6 @@ const swaggerSpec = require('./config/swagger');
 
 // Load environment variables
 dotenv.config();
-
-// Install Chrome for Puppeteer on Render if not already installed
-const installChromeOnRender = () => {
-  if (process.env.RENDER || process.env.HOME === '/opt/render') {
-    const chromePath = path.join(
-      process.env.HOME || '/opt/render',
-      '.cache/puppeteer/chrome/linux-141.0.7390.76/chrome-linux64/chrome'
-    );
-    
-    if (!fs.existsSync(chromePath)) {
-      logger.info('🌐 Chrome not found, installing for Puppeteer...');
-      try {
-        execSync('npx puppeteer browsers install chrome', { 
-          stdio: 'inherit',
-          timeout: 300000 // 5 minute timeout
-        });
-        logger.info('✅ Chrome installed successfully');
-      } catch (error) {
-        logger.error('❌ Failed to install Chrome:', error);
-      }
-    } else {
-      logger.info('✅ Chrome already installed at runtime');
-    }
-  }
-};
-
-// Install Chrome before starting server
-installChromeOnRender();
 
 // Initialize Express app
 const app = express();
@@ -59,9 +28,6 @@ app.use(cors({
 app.use(compression());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
-// Serve static files for locally stored PDFs
-app.use('/invoices', express.static(path.join(__dirname, '../invoices')));
 
 // Request logging
 app.use((req, res, next) => {
@@ -87,14 +53,8 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // API Routes
 app.use('/api/auth', require('./routes/auth.routes'));
-app.use('/api/products', require('./routes/product.routes'));
-app.use('/api/employees', require('./routes/employee.routes'));
-app.use('/api/jobs', require('./routes/job.routes'));
 app.use('/api/invoices', require('./routes/invoice.routes'));
-app.use('/api/credentials', require('./routes/credential.routes'));
 app.use('/api/company-credentials', require('./routes/companyCredential.routes'));
-app.use('/api/uploads', require('./routes/upload.routes'));
-app.use('/api/dashboard', require('./routes/dashboard.routes'));
 app.use('/api/backup', require('./routes/backup.routes'));
 
 // 404 handler

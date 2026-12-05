@@ -43,21 +43,6 @@ if [ ! -f .env ]; then
 fi
 
 echo ""
-echo "🌱 Would you like to seed the database with sample data? (y/n)"
-read -r seed_choice
-
-if [ "$seed_choice" = "y" ] || [ "$seed_choice" = "Y" ]; then
-    echo "Seeding database..."
-    npm run seed
-    echo ""
-    echo "✅ Database seeded successfully!"
-    echo ""
-    echo "Sample credentials:"
-    echo "  Email: admin@picbox.com"
-    echo "  Password: admin123"
-    echo ""
-fi
-
 echo ""
 echo "🎯 Starting development server..."
 echo ""

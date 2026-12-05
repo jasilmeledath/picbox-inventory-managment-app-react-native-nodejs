@@ -6,7 +6,7 @@ const options = {
     info: {
       title: 'PICBOX API Documentation',
       version: '1.0.0',
-      description: 'Sound Rental Inventory Management System API',
+      description: 'Invoicing API (quotations, estimates, invoices)',
       contact: {
         name: 'API Support',
         email: 'support@picbox.com'

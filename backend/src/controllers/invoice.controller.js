@@ -1,411 +1,183 @@
 const Invoice = require('../models/Invoice');
-const CompanyCredential = require('../models/CompanyCredential');
 const logger = require('../config/logger');
-const { deleteFromCloudinary } = require('../middleware/upload');
-const { generateInvoicePDF } = require('../utils/pdfGenerator');
-const cloudinary = require('cloudinary').v2;
+
+// Fields the client may set directly. Document type and numbers are not here:
+// they change only through `convertInvoice`, so numbering stays consistent.
+const EDITABLE_FIELDS = [
+  'brand_type', 'customer_name', 'customer_phone', 'customer_address',
+  'event_name', 'rented_items', 'total_amount', 'paid_amount', 'notes', 'date'
+];
+
+const toNumberOrNull = (value) => {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+// Keep only what he typed; drop rows with no description. Never calculates.
+const cleanItems = (items = []) =>
+  items
+    .filter((item) => item && String(item.name || '').trim())
+    .map((item) => ({
+      name: String(item.name).trim(),
+      qty: item.qty == null ? '' : String(item.qty).trim(),
+      rate: toNumberOrNull(item.rate),
+      amount: toNumberOrNull(item.amount)
+    }));
+
+const pickEditable = (body) => {
+  const data = {};
+  EDITABLE_FIELDS.forEach((field) => {
+    if (body[field] !== undefined) data[field] = body[field];
+  });
+  if (data.rented_items !== undefined) data.rented_items = cleanItems(data.rented_items);
+  if (data.total_amount !== undefined) data.total_amount = toNumberOrNull(data.total_amount);
+  if (data.paid_amount !== undefined) data.paid_amount = toNumberOrNull(data.paid_amount) || 0;
+  return data;
+};
+
+const sendError = (res, status, message, error) =>
+  res.status(status).json({ success: false, message, ...(error && { error: error.message }) });
 
 /**
- * @desc    Create new invoice
+ * @desc    Create a quotation, estimate or invoice
  * @route   POST /api/invoices
- * @access  Private
  */
 exports.createInvoice = async (req, res) => {
   try {
-    const {
-      brand_type,
-      customer_name,
-      event_name,
-      rented_items,
-      discount,
-      discount_percentage,
-      paid_amount,
-      status,
-      date,
-      company_credentials
-    } = req.body;
-
-    // Calculate subtotal from items
-    const subtotal = rented_items.reduce((sum, item) => {
-      return sum + (item.qty * item.rate);
-    }, 0);
-
-    // Calculate discount amount
-    let discountAmount = discount || 0;
-    if (discount_percentage && discount_percentage > 0) {
-      discountAmount = (subtotal * discount_percentage) / 100;
-    }
-
-    // Calculate total amount
-    const total_amount = subtotal - discountAmount;
-    const paidAmt = paid_amount || 0;
-    const pending_amount = total_amount - paidAmt;
-
-    const invoice = new Invoice({
-      brand_type,
-      customer_name,
-      event_name,
-      rented_items,
-      subtotal,
-      discount: discountAmount,
-      discount_percentage: discount_percentage || 0,
-      total_amount,
-      paid_amount: paidAmt,
-      pending_amount,
-      status: status || 'draft',
-      date: date || new Date(),
-      company_credentials
-    });
-
+    const status = Invoice.DOC_TYPES.includes(req.body.status) ? req.body.status : 'quotation';
+    const invoice = new Invoice({ ...pickEditable(req.body), status });
     await invoice.save();
-
-    logger.info(`Invoice created for ${customer_name} - Subtotal: ${subtotal}, Discount: ${discountAmount}, Total: ${total_amount}`);
-
-    res.status(201).json({
-      success: true,
-      message: 'Invoice created successfully',
-      data: invoice
-    });
+    logger.info(`Created ${status} ${invoice.doc_number} for ${invoice.customer_name}`);
+    res.status(201).json({ success: true, message: 'Saved', data: invoice });
   } catch (error) {
     logger.error('Create invoice error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error creating invoice',
-      error: error.message
-    });
+    sendError(res, error.name === 'ValidationError' ? 400 : 500, 'Error creating document', error);
   }
 };
 
 /**
- * @desc    Get all invoices
- * @route   GET /api/invoices
- * @access  Private
+ * @desc    List documents
+ * @route   GET /api/invoices?status=&brand_type=&search=&page=&limit=
  */
 exports.getInvoices = async (req, res) => {
   try {
-    const { page = 1, limit = 20, brand_type, status, search } = req.query;
-
+    const { page = 1, limit = 50, brand_type, status, search } = req.query;
     const query = {};
-
-    if (brand_type) {
-      query.brand_type = brand_type;
-    }
-
-    if (status) {
-      query.status = status;
-    }
-
+    if (brand_type) query.brand_type = brand_type;
+    if (status) query.status = status;
     if (search) {
-      query.$or = [
-        { customer_name: { $regex: search, $options: 'i' } },
-        { event_name: { $regex: search, $options: 'i' } }
-      ];
+      const rx = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+      query.$or = [{ customer_name: rx }, { event_name: rx }, { doc_number: rx }];
     }
 
-    const invoices = await Invoice.find(query)
-      .populate('company_credentials', 'credential_name type')
-      .sort({ date: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
-      .lean();
+    const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
 
-    const count = await Invoice.countDocuments(query);
+    const [invoices, count] = await Promise.all([
+      Invoice.find(query).sort({ date: -1, createdAt: -1 })
+        .limit(limitNum).skip((pageNum - 1) * limitNum).lean(),
+      Invoice.countDocuments(query)
+    ]);
 
     res.json({
       success: true,
       data: invoices,
-      pagination: {
-        total: count,
-        page: parseInt(page),
-        pages: Math.ceil(count / limit)
-      }
+      pagination: { total: count, page: pageNum, pages: Math.ceil(count / limitNum) }
     });
   } catch (error) {
     logger.error('Get invoices error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching invoices',
-      error: error.message
-    });
+    sendError(res, 500, 'Error fetching documents', error);
   }
 };
 
 /**
- * @desc    Get single invoice
+ * @desc    Get one document
  * @route   GET /api/invoices/:id
- * @access  Private
  */
 exports.getInvoice = async (req, res) => {
   try {
-    const invoice = await Invoice.findById(req.params.id)
-      .populate('company_credentials')
-      .populate('rented_items.product_id', 'name sku');
-
-    if (!invoice) {
-      return res.status(404).json({
-        success: false,
-        message: 'Invoice not found'
-      });
-    }
-
-    res.json({
-      success: true,
-      data: invoice
-    });
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return sendError(res, 404, 'Document not found');
+    res.json({ success: true, data: invoice });
   } catch (error) {
     logger.error('Get invoice error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching invoice',
-      error: error.message
-    });
+    sendError(res, 500, 'Error fetching document', error);
   }
 };
 
 /**
- * @desc    Update invoice
+ * @desc    Edit a document (anything except its type and number)
  * @route   PATCH /api/invoices/:id
- * @access  Private
  */
 exports.updateInvoice = async (req, res) => {
   try {
     const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return sendError(res, 404, 'Document not found');
 
-    if (!invoice) {
-      return res.status(404).json({
-        success: false,
-        message: 'Invoice not found'
-      });
+    Object.assign(invoice, pickEditable(req.body));
+    if (req.body.rented_items !== undefined) {
+      // Edited with the new form: legacy auto-calculated totals no longer apply
+      invoice.subtotal = undefined;
+      invoice.discount = undefined;
+      invoice.discount_percentage = undefined;
     }
-
-    // Update allowed fields
-    const allowedFields = [
-      'brand_type', 'customer_name', 'event_name', 'rented_items',
-      'discount', 'discount_percentage', 'paid_amount', 'status', 'date', 'company_credentials'
-    ];
-
-    allowedFields.forEach(field => {
-      if (req.body[field] !== undefined) {
-        invoice[field] = req.body[field];
-      }
-    });
-
-    // Recalculate amounts if items or discount changed
-    if (req.body.rented_items || req.body.discount !== undefined || req.body.discount_percentage !== undefined) {
-      const subtotal = invoice.rented_items.reduce((sum, item) => {
-        return sum + (item.qty * item.rate);
-      }, 0);
-
-      invoice.subtotal = subtotal;
-
-      // Calculate discount amount
-      let discountAmount = invoice.discount || 0;
-      if (invoice.discount_percentage && invoice.discount_percentage > 0) {
-        discountAmount = (subtotal * invoice.discount_percentage) / 100;
-        invoice.discount = discountAmount;
-      }
-
-      // Calculate total and pending
-      invoice.total_amount = subtotal - discountAmount;
-      invoice.pending_amount = invoice.total_amount - (invoice.paid_amount || 0);
-    }
-
     await invoice.save();
 
-    logger.info(`Invoice updated: ${invoice._id}`);
-
-    res.json({
-      success: true,
-      message: 'Invoice updated successfully',
-      data: invoice
-    });
+    logger.info(`Updated ${invoice.doc_number || invoice.invoice_number}`);
+    res.json({ success: true, message: 'Saved', data: invoice });
   } catch (error) {
     logger.error('Update invoice error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error updating invoice',
-      error: error.message
-    });
+    sendError(res, error.name === 'ValidationError' ? 400 : 500, 'Error updating document', error);
   }
 };
 
 /**
- * @desc    Delete invoice
+ * @desc    Turn a quotation into an estimate, or either into a final invoice.
+ *          The document gets a new number of its new type and remembers the
+ *          old one as its reference. The date moves to today.
+ * @route   POST /api/invoices/:id/convert  { to: 'estimate' | 'final' }
+ */
+exports.convertInvoice = async (req, res) => {
+  try {
+    const { to } = req.body;
+    const order = { quotation: 0, draft: 1, estimate: 1, final: 2 };
+    if (!['estimate', 'final'].includes(to)) {
+      return sendError(res, 400, "Can only convert to 'estimate' or 'final'");
+    }
+
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) return sendError(res, 404, 'Document not found');
+    if (order[invoice.status] >= order[to]) {
+      return sendError(res, 400, `This document is already ${invoice.status === 'final' ? 'an invoice' : `an ${invoice.status}`}`);
+    }
+
+    invoice.reference_number = invoice.doc_number || `#${invoice.invoice_number}`;
+    invoice.status = to;
+    invoice.doc_number = await Invoice.nextDocNumber(to);
+    invoice.date = new Date();
+    await invoice.save();
+
+    logger.info(`Converted ${invoice.reference_number} -> ${invoice.doc_number}`);
+    res.json({ success: true, message: 'Converted', data: invoice });
+  } catch (error) {
+    logger.error('Convert invoice error:', error);
+    sendError(res, 500, 'Error converting document', error);
+  }
+};
+
+/**
+ * @desc    Delete a document
  * @route   DELETE /api/invoices/:id
- * @access  Private
  */
 exports.deleteInvoice = async (req, res) => {
   try {
-    const invoice = await Invoice.findById(req.params.id);
-
-    if (!invoice) {
-      return res.status(404).json({
-        success: false,
-        message: 'Invoice not found'
-      });
-    }
-
-    // Delete PDF from Cloudinary if exists
-    if (invoice.pdf && invoice.pdf.public_id) {
-      try {
-        await deleteFromCloudinary(invoice.pdf.public_id);
-      } catch (error) {
-        logger.warn('Failed to delete PDF from Cloudinary:', error);
-      }
-    }
-
-    await invoice.deleteOne();
-
-    logger.info(`Invoice deleted: ${invoice._id}`);
-
-    res.json({
-      success: true,
-      message: 'Invoice deleted successfully'
-    });
+    const invoice = await Invoice.findByIdAndDelete(req.params.id);
+    if (!invoice) return sendError(res, 404, 'Document not found');
+    logger.info(`Deleted ${invoice.doc_number || invoice.invoice_number}`);
+    res.json({ success: true, message: 'Deleted' });
   } catch (error) {
     logger.error('Delete invoice error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error deleting invoice',
-      error: error.message
-    });
-  }
-};
-
-/**
- * @desc    Generate PDF for invoice
- * @route   POST /api/invoices/:id/generate-pdf
- * @access  Private
- */
-/**
- * @desc    Generate and download invoice PDF
- * @route   GET/POST /api/invoices/:id/generate-pdf
- * @access  Private
- */
-exports.generatePDF = async (req, res) => {
-  try {
-    logger.info(`=== PDF Generation Started ===`);
-    logger.info(`Invoice ID: ${req.params.id}`);
-    logger.info(`Method: ${req.method}`);
-    
-    const invoice = await Invoice.findById(req.params.id)
-      .populate('rented_items.product_id', 'name sku');
-
-    if (!invoice) {
-      logger.error(`Invoice not found: ${req.params.id}`);
-      return res.status(404).json({
-        success: false,
-        message: 'Invoice not found'
-      });
-    }
-
-    logger.info(`Found invoice #${invoice.invoice_number} for ${invoice.customer_name}`);
-
-    // Get company credentials based on brand_type
-    const companyCredential = await CompanyCredential.findOne({
-      company_name: invoice.brand_type,
-      is_active: true
-    });
-
-    if (!companyCredential) {
-      logger.error(`Company credentials not found for ${invoice.brand_type}`);
-      return res.status(404).json({
-        success: false,
-        message: `Company credentials not found for ${invoice.brand_type}. Please configure company details first.`
-      });
-    }
-
-    logger.info(`Found company credentials for ${invoice.brand_type}`);
-
-    // Generate PDF
-    logger.info(`Generating PDF for invoice ${invoice.invoice_number}...`);
-    const pdfBuffer = await generateInvoicePDF(invoice.toObject(), companyCredential.toObject());
-
-    logger.info(`PDF buffer generated, size: ${pdfBuffer.length} bytes`);
-
-    // Set response headers for PDF download
-    const fileName = `invoice_${invoice.invoice_number}_${invoice.customer_name.replace(/\s+/g, '_')}.pdf`;
-    
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    res.setHeader('Content-Length', pdfBuffer.length);
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Accept-Ranges', 'bytes');
-    
-    logger.info(`Sending PDF to client: ${fileName}`);
-    logger.info(`Response headers set:`, {
-      contentType: 'application/pdf',
-      contentLength: pdfBuffer.length,
-      fileName: fileName
-    });
-    
-    // Send PDF buffer directly to client - use end() instead of send()
-    res.end(pdfBuffer, 'binary');
-
-    logger.info(`✅ PDF generated and sent for download: ${fileName}`);
-  } catch (error) {
-    logger.error('❌ Generate PDF error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error generating PDF',
-      error: error.message
-    });
-  }
-};
-
-/**
- * @desc    Upload PDF to invoice
- * @route   POST /api/invoices/:id/upload
- * @access  Private
- */
-exports.uploadPdf = async (req, res) => {
-  try {
-    const invoice = await Invoice.findById(req.params.id);
-
-    if (!invoice) {
-      return res.status(404).json({
-        success: false,
-        message: 'Invoice not found'
-      });
-    }
-
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message: 'No file uploaded'
-      });
-    }
-
-    // Delete old PDF if exists
-    if (invoice.pdf && invoice.pdf.public_id) {
-      try {
-        await deleteFromCloudinary(invoice.pdf.public_id);
-      } catch (error) {
-        logger.warn('Failed to delete old PDF:', error);
-      }
-    }
-
-    // Save new PDF info
-    invoice.pdf = {
-      url: req.file.path,
-      public_id: req.file.filename
-    };
-
-    await invoice.save();
-
-    logger.info(`PDF uploaded for invoice: ${invoice._id}`);
-
-    res.json({
-      success: true,
-      message: 'PDF uploaded successfully',
-      data: invoice
-    });
-  } catch (error) {
-    logger.error('Upload PDF error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error uploading PDF',
-      error: error.message
-    });
+    sendError(res, 500, 'Error deleting document', error);
   }
 };

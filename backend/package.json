@@ -1,21 +1,19 @@
 {
   "name": "picbox-backend",
   "version": "1.0.0",
-  "description": "PICBOX Sound Rental Inventory Management Backend",
+  "description": "PICBOX Invoicing Backend",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "build": "npx puppeteer browsers install chrome",
-    "postinstall": "npx puppeteer browsers install chrome",
+    "build": "echo \"No build step\"",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
-    "seed": "node src/scripts/seed.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
     "lint": "eslint src/**/*.js"
   },
   "keywords": [
-    "inventory",
+    "invoicing",
     "rental",
     "sound-systems"
   ],
@@ -34,8 +32,6 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.0.0",
     "multer": "^1.4.5-lts.1",
-    "puppeteer": "^24.23.0",
-    "qrcode": "^1.5.4",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.0",
     "winston": "^3.11.0"

@@ -7,7 +7,7 @@ module.exports = {
     '!src/config/**'
   ],
   testMatch: [
-    '**/__tests__/**/*.js',
+    '**/__tests__/**/*.test.js',
     '**/?(*.)+(spec|test).js'
   ],
   setupFilesAfterEnv: ['<rootDir>/src/__tests__/setup.js'],
