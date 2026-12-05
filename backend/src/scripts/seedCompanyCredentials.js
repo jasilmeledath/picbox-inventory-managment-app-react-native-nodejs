@@ -44,7 +44,7 @@ const companyCredentials = [
   },
   {
     company_name: 'Echo',
-    display_name: 'ECHO Events & Entertainment',
+    display_name: 'ECHO SOUNDS',
     address: {
       line1: '456 Music Avenue',
       line2: 'Arts Quarter',

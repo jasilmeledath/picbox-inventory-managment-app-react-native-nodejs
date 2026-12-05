@@ -91,7 +91,7 @@ export default function CompanyCredentialsScreen() {
       // Reset form for new company
       setFormData({
         company_name: selectedCompany,
-        display_name: selectedCompany === 'Picbox' ? 'PIC BOX ADS & EVENTS' : 'ECHO SOUND SYSTEMS',
+        display_name: selectedCompany === 'Picbox' ? 'PIC BOX ADS & EVENTS' : 'ECHO SOUNDS',
         address: {
           line1: '',
           line2: '',
