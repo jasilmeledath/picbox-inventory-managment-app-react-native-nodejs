@@ -23,7 +23,7 @@ app.use(helmet());
 // Origin header, so CORS doesn't affect it. Extra origins: CORS_ORIGINS
 // (comma-separated) in the environment.
 const allowedOrigins = [
-  'https://picbox-invoices.vercel.app',
+  'https://picbox-invoices.pages.dev',
   ...(process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean)
 ];
 app.use(cors({
